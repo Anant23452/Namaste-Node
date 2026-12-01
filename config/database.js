@@ -1,53 +1,32 @@
 const { MongoClient } = require("mongodb");
 
-// Replace with your actual credentials and cluster name
-const URI = "mongodb+srv://imagine231216_db_user:8ShbD0zYCBNUBQDU@cluster0.ktd7iqz.mongodb.net/";
-const client = new MongoClient(URI);
+// Configure MONGODB_URI in your shell. Never commit database credentials.
+async function connectDb() {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    console.error("Set MONGODB_URI before running the database demo.");
+    return;
+  }
 
-const dbName = "test";
-
-const connectDb= async ()=> {
-    try {
-        // 1. Connect to MongoDB Atlas
-        await client.connect();
-        const db = client.db(dbName);
-        const collection = db.collection("users");
-
-        // 2. Insert a document
-        const insertResult = await collection.insertOne({ name: "John", age: 30 });
-        console.log("Insert result:", insertResult);
-
-        // 3. Find the inserted document by name
-        const findResult = await collection.findOne({ name: "John" });
-        console.log("Found document:", findResult);
-
-        // 4. Update the document
-        const updateResult = await collection.updateOne(
-            { name: "John" },
-            { $set: { age: 31 } }
-        );
-        console.log("Update result:", updateResult);
-
-        // 5. Find the updated document
-        const updatedDoc = await collection.findOne({ name: "John" });
-        console.log("Updated document:", updatedDoc);
-
-        // 6. Delete the document
-        const deleteResult = await collection.deleteOne({ name: "John" });
-        console.log("Delete result:", deleteResult);
-
-        // 7. Verify deletion
-        const deletedDoc = await collection.findOne({ name: "John" });
-        console.log("Document after deletion:", deletedDoc); // Should be null
-
-    } catch (error) {
-        console.error("Error:", error);
-    } finally {
-        // 8. Close the connection
-        await client.close();
-        console.log("Connection closed.");
-    }
+  const client = new MongoClient(uri, { serverSelectionTimeoutMS: 10000 });
+  try {
+    await client.connect();
+    const collection = client.db(process.env.MONGODB_DB || "test").collection("users");
+    const { insertedId } = await collection.insertOne({ name: "John", age: 30 });
+    // Restrict the demo's updates and deletion to the document it just created.
+    const filter = { _id: insertedId };
+    console.log("Inserted demo document.");
+    console.log("Found:", await collection.findOne(filter));
+    await collection.updateOne(filter, { $set: { age: 31 } });
+    console.log("Updated demo document.");
+    await collection.deleteOne(filter);
+    console.log("Deleted demo document.");
+  } catch {
+    // Driver errors can contain connection details; do not print credentials.
+    console.error("Database demo failed. Check your connection settings and database access.");
+  } finally {
+    await client.close();
+  }
 }
+
 module.exports = connectDb;
-
-
